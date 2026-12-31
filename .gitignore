@@ -5,3 +5,4 @@ node_modules/
 Thumbs.db
 build-args.json
 filtered.txt
+test-results/

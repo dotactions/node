@@ -1,0 +1,13 @@
+{
+    "name": "playwright-fixture",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test:e2e": "playwright test"
+    },
+    "devDependencies": {
+        "@playwright/test": "1.65.2"
+    },
+    "packageManager": "pnpm@12.15.0"
+}

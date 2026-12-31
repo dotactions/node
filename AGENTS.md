@@ -28,9 +28,11 @@ Opinionated composite actions for Node.js + pnpm projects, consumed by other rep
 | :--- | :--- |
 | `setup/action.yml` | pnpm + Node.js setup and `pnpm install` |
 | `build/action.yml` | Production build via a pnpm script |
+| `playwright/action.yml` | Playwright browser server in the official container |
 | `.github/workflows/internal-test.yml` | Tests the actions via `uses: ./<action>` against `tests/fixtures/` |
 | `.github/workflows/internal-*.yml` | Thin callers of `dotactions/tooling` (see [Shared CI](#shared-ci-dotactionstooling)) |
 | `tests/fixtures/` | Minimal pnpm project |
+| `tests/playwright/` | Minimal Playwright project with its own web server |
 
 ## Pinning & References
 
