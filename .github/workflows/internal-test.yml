@@ -4,16 +4,20 @@ on:
   pull_request:
     paths:
       - "build/**"
+      - "playwright/**"
       - "setup/**"
       - ".github/workflows/internal-test.yml"
       - "tests/fixtures/**"
+      - "tests/playwright/**"
   push:
     branches: [main]
     paths:
       - "build/**"
+      - "playwright/**"
       - "setup/**"
       - ".github/workflows/internal-test.yml"
       - "tests/fixtures/**"
+      - "tests/playwright/**"
   workflow_dispatch:
 
 permissions:
@@ -101,3 +105,54 @@ jobs:
 
       - name: Assert the filtered package was built
         run: test -f tests/fixtures/packages/web/filtered.txt
+
+  test-playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./setup
+        with:
+          working-directory: tests/playwright
+          node-version: "24"
+
+      - name: Test playwright without @playwright/test
+        id: playwright-invalid
+        continue-on-error: true
+        uses: ./playwright
+        with:
+          working-directory: tests/fixtures
+
+      - name: Assert missing @playwright/test is rejected
+        env:
+          OUTCOME: ${{ steps.playwright-invalid.outcome }}
+        run: '[ "$OUTCOME" = failure ] || { echo "Expected failure, got $OUTCOME"; exit 1; }'
+
+      - name: Test playwright from a subfolder
+        id: playwright-subfolder
+        uses: ./playwright
+        with:
+          working-directory: tests/playwright/packages/web
+
+      - name: Assert the parent folder's Playwright was used
+        env:
+          ENDPOINT: ${{ steps.playwright-subfolder.outputs.ws-endpoint }}
+        run: '[[ "$ENDPOINT" == ws://* ]] || { echo "Expected a ws:// endpoint, got $ENDPOINT"; exit 1; }'
+
+      - name: Test playwright
+        id: playwright
+        uses: ./playwright
+        with:
+          working-directory: tests/playwright
+
+      - name: Run tests in every browser
+        working-directory: tests/playwright
+        env:
+          PW_TEST_CONNECT_WS_ENDPOINT: ${{ steps.playwright.outputs.ws-endpoint }}
+        run: pnpm test:e2e
+
+      - name: Assert no browsers were installed on the runner
+        run: '[ ! -d ~/.cache/ms-playwright ] || { echo "Expected no local browsers, found $(ls ~/.cache/ms-playwright)"; exit 1; }'

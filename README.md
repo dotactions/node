@@ -84,6 +84,42 @@ Runs a production build command using PNPM in the specified directory.
       args: "--mode production"
 ```
 
+## Playwright browsers (`playwright`)
+
+Starts the official Playwright container for the installed `@playwright/test` version. Only the browsers run in it: tests, pnpm and the web server stay on the runner. This replaces `playwright install --with-deps`, whose apt step can take minutes.
+
+> **Prerequisite**: Run `setup` before calling this action. Linux runners only.
+
+### Inputs
+
+| Name                | Description                                           | Required | Default |
+| :------------------ | :---------------------------------------------------- | :------- | :------ |
+| `working-directory` | Directory of the package that uses `@playwright/test` | No       | `"."`   |
+
+### Outputs
+
+| Name          | Description                                                                   |
+| :------------ | :---------------------------------------------------------------------------- |
+| `ws-endpoint` | Browser server URL; pass it to the test step as `PW_TEST_CONNECT_WS_ENDPOINT` |
+
+### Usage
+
+```yaml
+- uses: dotactions/node/setup@<40-char-sha> # vX.Y.Z
+  with:
+      node-version-file: ".nvmrc"
+
+- id: playwright
+  uses: dotactions/node/playwright@<40-char-sha> # vX.Y.Z
+
+- run: pnpm test:e2e
+  env:
+      PW_TEST_CONNECT_WS_ENDPOINT: ${{ steps.playwright.outputs.ws-endpoint }}
+```
+
+- Only the Playwright test runner reads that variable. Vitest browser mode still needs `playwright install`.
+- The container runs until the job's runner is discarded. On a self-hosted runner, remove it yourself.
+
 ## Releasing (maintainers)
 
 1. Merge to `main` with conventional-commit PR titles; they become the release notes.

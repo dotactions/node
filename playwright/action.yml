@@ -1,0 +1,46 @@
+name: Start Playwright browsers
+description: Starts the official Playwright container matching the installed @playwright/test, so tests need no browser or OS package install (Linux runners only)
+
+inputs:
+  working-directory:
+    description: "Directory of the package that uses @playwright/test"
+    default: "."
+
+outputs:
+  ws-endpoint:
+    description: "Browser server URL; pass it to the test step as PW_TEST_CONNECT_WS_ENDPOINT"
+    value: ${{ steps.start.outputs.ws-endpoint }}
+
+runs:
+  using: composite
+  steps:
+    - name: Start browser server
+      id: start
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        VERSION=$(node -p "require('@playwright/test/package.json').version") || {
+          echo "::error::@playwright/test is not installed in '$PWD'. Run dotactions/node/setup first."
+          exit 1
+        }
+        # why: in a workspace the package can live in a parent folder's node_modules
+        CLI=$(node -p "require.resolve('@playwright/test/cli')")
+
+        # why: the image ships browsers but no Playwright package, and client and server versions must match, so the server runs from the project's own node_modules
+        # why: host networking lets the browsers reach a web server the tests start on the runner's localhost
+        CONTAINER=$(docker run -d --init --ipc host --network host \
+          -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE:ro" -w "$PWD" \
+          "mcr.microsoft.com/playwright:v$VERSION-noble" \
+          node "$CLI" run-server --host 127.0.0.1)
+
+        for _ in {1..30}; do
+          ENDPOINT=$(docker logs "$CONTAINER" 2>&1 | sed -n 's/^Listening on //p')
+          if [ -n "$ENDPOINT" ]; then
+            echo "ws-endpoint=$ENDPOINT" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sleep 1
+        done
+        docker logs "$CONTAINER"
+        echo "::error::The Playwright $VERSION browser server did not start within 30 seconds."
+        exit 1
