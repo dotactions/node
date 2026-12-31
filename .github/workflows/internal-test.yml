@@ -6,6 +6,7 @@ on:
       - "build/**"
       - "playwright/**"
       - "setup/**"
+      - ".github/workflows/ci.yml"
       - ".github/workflows/internal-test.yml"
       - "tests/fixtures/**"
       - "tests/playwright/**"
@@ -15,6 +16,7 @@ on:
       - "build/**"
       - "playwright/**"
       - "setup/**"
+      - ".github/workflows/ci.yml"
       - ".github/workflows/internal-test.yml"
       - "tests/fixtures/**"
       - "tests/playwright/**"
@@ -156,3 +158,39 @@ jobs:
 
       - name: Assert no browsers were installed on the runner
         run: '[ ! -d ~/.cache/ms-playwright ] || { echo "Expected no local browsers, found $(ls ~/.cache/ms-playwright)"; exit 1; }'
+
+  # Runs main's actions (ci.yml references them @main), so this covers the workflow's wiring, not this checkout's actions.
+  test-ci:
+    uses: ./.github/workflows/ci.yml
+    permissions: &ci-permissions
+      contents: read
+      actions: read
+      pull-requests: write
+      statuses: write
+    with:
+      working-directory: tests/playwright
+      unit-browsers: chromium
+      e2e-script: test:e2e
+
+  assert-ci-coverage:
+    needs: test-ci
+    # why: the coverage report is skipped on fork PRs, which leaves the output empty
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Assert coverage output
+        env:
+          COVERAGE: ${{ needs.test-ci.outputs.coverage }}
+        run: '[ "$COVERAGE" = 50 ] || { echo "Expected coverage 50, got $COVERAGE"; exit 1; }'
+
+  # The fixture has none of the skipped scripts, so a job that ignores its empty input fails here.
+  test-ci-build-only:
+    uses: ./.github/workflows/ci.yml
+    permissions: *ci-permissions
+    with:
+      working-directory: tests/fixtures
+      lint-script: ""
+      format-script: ""
+      check-script: ""
+      unit-script: ""

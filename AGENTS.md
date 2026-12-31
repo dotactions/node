@@ -1,6 +1,6 @@
 # Agents Rules for dotactions/node
 
-Opinionated composite actions for Node.js + pnpm projects, consumed by other repositories. Every change here ships to every consumer, so correctness and pinning discipline outrank convenience.
+Opinionated composite actions and a reusable CI workflow for Node.js + pnpm projects, consumed by other repositories. Every change here ships to every consumer, so correctness and pinning discipline outrank convenience.
 
 ## CRITICAL INSTRUCTIONS
 
@@ -29,10 +29,11 @@ Opinionated composite actions for Node.js + pnpm projects, consumed by other rep
 | `setup/action.yml` | pnpm + Node.js setup and `pnpm install` |
 | `build/action.yml` | Production build via a pnpm script |
 | `playwright/action.yml` | Playwright browser server in the official container |
+| `.github/workflows/ci.yml` | Reusable workflow: lint, unit tests, coverage report, build and frontend-only e2e |
 | `.github/workflows/internal-test.yml` | Tests the actions via `uses: ./<action>` against `tests/fixtures/` |
 | `.github/workflows/internal-*.yml` | Thin callers of `dotactions/tooling` (see [Shared CI](#shared-ci-dotactionstooling)) |
 | `tests/fixtures/` | Minimal pnpm project |
-| `tests/playwright/` | Minimal Playwright project with its own web server |
+| `tests/playwright/` | Minimal project with every script `ci.yml` runs, and a web server for its Playwright test |
 
 ## Pinning & References
 

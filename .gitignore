@@ -6,3 +6,5 @@ Thumbs.db
 build-args.json
 filtered.txt
 test-results/
+coverage/
+playwright-report/
