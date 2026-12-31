@@ -69,11 +69,13 @@ jobs:
       run:
         working-directory: ${{ inputs.working-directory }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - id: setup
+      - &setup
+        id: setup
         uses: dotactions/node/setup@main # @main is rewritten to the exact release tag by internal-release.yml
         with:
           working-directory: ${{ inputs.working-directory }}
@@ -110,15 +112,8 @@ jobs:
       run:
         working-directory: ${{ inputs.working-directory }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: dotactions/node/setup@main # @main is rewritten to the exact release tag by internal-release.yml
-        with:
-          working-directory: ${{ inputs.working-directory }}
-          node-version: ${{ inputs.node-version }}
-          node-version-file: ${{ inputs.node-version-file }}
+      - *checkout
+      - *setup
 
       # why: Vitest launches browsers itself and can't use the server from dotactions/node/playwright
       - name: Install browsers for unit tests
@@ -162,9 +157,7 @@ jobs:
     outputs:
       coverage: ${{ steps.report.outputs.line-coverage }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -196,15 +189,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: dotactions/node/setup@main # @main is rewritten to the exact release tag by internal-release.yml
-        with:
-          working-directory: ${{ inputs.working-directory }}
-          node-version: ${{ inputs.node-version }}
-          node-version-file: ${{ inputs.node-version-file }}
+      - *checkout
+      - *setup
 
       - uses: dotactions/node/build@main # @main is rewritten to the exact release tag by internal-release.yml
         with:
@@ -217,15 +203,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: dotactions/node/setup@main # @main is rewritten to the exact release tag by internal-release.yml
-        with:
-          working-directory: ${{ inputs.working-directory }}
-          node-version: ${{ inputs.node-version }}
-          node-version-file: ${{ inputs.node-version-file }}
+      - *checkout
+      - *setup
 
       - id: playwright
         uses: dotactions/node/playwright@main # @main is rewritten to the exact release tag by internal-release.yml
