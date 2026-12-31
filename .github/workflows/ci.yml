@@ -32,7 +32,7 @@ on:
         type: string
         default: "test:coverage"
       unit-browsers:
-        description: "Playwright browsers to install for unit tests that run in a browser, split on whitespace (e.g. chromium)"
+        description: "Browsers to install for unit tests that run in one: chromium, firefox and/or webkit, split on whitespace"
         type: string
         default: ""
       build-script:

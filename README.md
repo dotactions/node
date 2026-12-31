@@ -120,6 +120,8 @@ Starts the official Playwright container for the installed `@playwright/test` ve
       PW_TEST_CONNECT_WS_ENDPOINT: ${{ steps.playwright.outputs.ws-endpoint }}
 ```
 
+- Available browsers: Chromium, Firefox and WebKit. The `projects` in your Playwright config pick which ones run.
+- Emulated phones and tablets (`devices["iPhone 15"]`) work too, they run in one of those three. Branded browsers (`channel: "chrome"` or `"msedge"`) are not in the container.
 - Only the Playwright test runner reads that variable. Vitest browser mode still needs `playwright install`.
 - The container runs until the job's runner is discarded. On a self-hosted runner, remove it yourself.
 
@@ -150,15 +152,17 @@ GitHub checks these when the workflow starts, so they are required even with `co
 | `working-directory` | Directory containing `package.json` and `pnpm-lock.yaml`                        | `"."`             |
 | `node-version`      | Node.js version; takes precedence over `node-version-file`                      | `""`              |
 | `node-version-file` | Node.js version file relative to `working-directory`                            | `".nvmrc"`        |
-| `lint-script`       | Script that lints                                                               | `"lint"`          |
-| `format-script`     | Script that checks formatting                                                   | `"format:check"`  |
-| `check-script`      | Script that checks types                                                        | `"check"`         |
-| `unit-script`       | Script that runs unit tests and writes `coverage/lcov.info`                     | `"test:coverage"` |
-| `unit-browsers`     | Browsers to install for unit tests that run in one (Vitest browser mode), e.g. `chromium` | `""`    |
-| `build-script`      | Script that builds                                                              | `"build"`         |
-| `e2e-script`        | Script that runs Playwright tests against the frontend alone; browsers come from [`playwright`](#playwright-browsers-playwright) | `""` |
+| `lint-script`       | Script that lints                                                               | `"lint"` *        |
+| `format-script`     | Script that checks formatting                                                   | `"format:check"` * |
+| `check-script`      | Script that checks types                                                        | `"check"` *       |
+| `unit-script`       | Script that runs unit tests and writes `coverage/lcov.info`                     | `"test:coverage"` * |
+| `unit-browsers`     | Browsers to install for unit tests that run in one (Vitest browser mode): `chromium`, `firefox` and/or `webkit`, separated by spaces | `""`    |
+| `build-script`      | Script that builds                                                              | `"build"` *       |
+| `e2e-script`        | Script that runs Playwright tests against the frontend alone; browsers come from [`playwright`](#playwright-browsers-playwright) | `""` * |
 | `coverage-report`   | Post coverage PR comment and status                                             | `true`            |
 | `name-suffix`       | Suffix for artifact names and coverage keys; set one per call when calling this more than once | `""` |
+
+\* The name of a script in your `package.json`, run with `pnpm run <name>`. It is not a shell command, so put flags in the script itself.
 
 | Output     | Description                                                       |
 | :--------- | :---------------------------------------------------------------- |
