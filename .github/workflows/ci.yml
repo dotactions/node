@@ -76,7 +76,7 @@ jobs:
 
       - &setup
         id: setup
-        uses: dotactions/node/setup@main # @main is rewritten to the exact release tag by internal-release.yml
+        uses: dotactions/node/setup@v0.2.0 # @main is rewritten to the exact release tag by internal-release.yml
         with:
           working-directory: ${{ inputs.working-directory }}
           node-version: ${{ inputs.node-version }}
@@ -192,7 +192,7 @@ jobs:
       - *checkout
       - *setup
 
-      - uses: dotactions/node/build@main # @main is rewritten to the exact release tag by internal-release.yml
+      - uses: dotactions/node/build@v0.2.0 # @main is rewritten to the exact release tag by internal-release.yml
         with:
           working-directory: ${{ inputs.working-directory }}
           script: ${{ inputs.build-script }}
@@ -207,7 +207,7 @@ jobs:
       - *setup
 
       - id: playwright
-        uses: dotactions/node/playwright@main # @main is rewritten to the exact release tag by internal-release.yml
+        uses: dotactions/node/playwright@v0.2.0 # @main is rewritten to the exact release tag by internal-release.yml
         with:
           working-directory: ${{ inputs.working-directory }}
 
