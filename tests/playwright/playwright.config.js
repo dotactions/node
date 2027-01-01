@@ -5,7 +5,7 @@ const url = "http://localhost:4173";
 export default defineConfig({
     testMatch: "**/*.e2e.ts",
     forbidOnly: true,
-    reporter: "list",
+    reporter: [["list"], ["html", { open: "never" }]],
     use: { baseURL: url },
     webServer: { command: "node server.js", url },
     projects: [

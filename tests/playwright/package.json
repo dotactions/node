@@ -4,6 +4,11 @@
     "private": true,
     "type": "module",
     "scripts": {
+        "lint": "node --check server.js",
+        "format:check": "node --check coverage.js",
+        "check": "node --check playwright.config.js",
+        "test:coverage": "node coverage.js",
+        "build": "node --check server.js",
         "test:e2e": "playwright test"
     },
     "devDependencies": {

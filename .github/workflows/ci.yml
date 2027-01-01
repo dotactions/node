@@ -1,0 +1,229 @@
+name: Node CI
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: "Directory containing package.json and pnpm-lock.yaml"
+        type: string
+        default: "."
+      node-version:
+        description: "Node.js version (takes precedence over node-version-file)"
+        type: string
+        default: ""
+      node-version-file:
+        description: "Node.js version file relative to working-directory"
+        type: string
+        default: ".nvmrc"
+      lint-script:
+        description: "package.json script that lints (empty skips it)"
+        type: string
+        default: "lint"
+      format-script:
+        description: "package.json script that checks formatting (empty skips it)"
+        type: string
+        default: "format:check"
+      check-script:
+        description: "package.json script that checks types (empty skips it)"
+        type: string
+        default: "check"
+      unit-script:
+        description: "package.json script that runs unit tests and writes coverage/lcov.info (empty skips the unit job)"
+        type: string
+        default: "test:coverage"
+      unit-browsers:
+        description: "Browsers to install for unit tests that run in one: chromium, firefox and/or webkit, split on whitespace"
+        type: string
+        default: ""
+      build-script:
+        description: "package.json script that builds (empty skips the build job)"
+        type: string
+        default: "build"
+      e2e-script:
+        description: "package.json script that runs Playwright tests against the frontend alone (empty skips the e2e job)"
+        type: string
+        default: ""
+      coverage-report:
+        description: "Post a coverage PR comment and status via getsentry/coverage-action"
+        type: boolean
+        default: true
+      name-suffix:
+        description: "Suffix for artifact names and coverage keys, for calling this workflow once per project"
+        type: string
+        default: ""
+    outputs:
+      coverage:
+        description: "Line coverage percentage; empty when the coverage report did not run"
+        value: ${{ jobs.report.outputs.coverage }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    if: ${{ inputs.lint-script != '' || inputs.format-script != '' || inputs.check-script != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - &setup
+        id: setup
+        uses: dotactions/node/setup@main # @main is rewritten to the exact release tag by internal-release.yml
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          node-version: ${{ inputs.node-version }}
+          node-version-file: ${{ inputs.node-version-file }}
+
+      # why: each check runs even when an earlier one failed, so one run shows every problem
+      - name: Lint
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && inputs.lint-script != '' }}
+        env:
+          SCRIPT: ${{ inputs.lint-script }}
+        run: pnpm run "$SCRIPT"
+
+      - name: Check formatting
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && inputs.format-script != '' }}
+        env:
+          SCRIPT: ${{ inputs.format-script }}
+        run: pnpm run "$SCRIPT"
+
+      - name: Check types
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && inputs.check-script != '' }}
+        env:
+          SCRIPT: ${{ inputs.check-script }}
+        run: pnpm run "$SCRIPT"
+
+  unit:
+    name: Unit tests
+    if: ${{ inputs.unit-script != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      coverage-artifact: ${{ steps.coverage.outputs.artifact-id }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - *checkout
+      - *setup
+
+      # why: Vitest launches browsers itself and can't use the server from dotactions/node/playwright
+      - name: Install browsers for unit tests
+        if: ${{ inputs.unit-browsers != '' }}
+        env:
+          BROWSERS: ${{ inputs.unit-browsers }}
+        run: |
+          set -f
+          # shellcheck disable=SC2086
+          pnpm exec playwright install --with-deps $BROWSERS
+
+      - name: Run unit tests
+        env:
+          SCRIPT: ${{ inputs.unit-script }}
+        run: pnpm run "$SCRIPT"
+
+      - name: Upload coverage
+        id: coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: node-coverage${{ inputs.name-suffix && format('-{0}', inputs.name-suffix) || '' }}
+          path: ${{ inputs.working-directory }}/coverage/lcov.info
+          retention-days: 7
+
+  # why: the write token lives in a job that never runs the code under test
+  report:
+    name: Coverage report
+    needs: unit
+    # why: fork PRs get a read-only token, so commenting would fail the run
+    if: >-
+      !cancelled() && inputs.coverage-report && needs.unit.outputs.coverage-artifact != '' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      statuses: write
+    outputs:
+      coverage: ${{ steps.report.outputs.line-coverage }}
+    steps:
+      - *checkout
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: node-coverage${{ inputs.name-suffix && format('-{0}', inputs.name-suffix) || '' }}
+          path: coverage
+
+      # ponytail: lcov paths are relative to working-directory and matched to the diff by suffix, prefix them if two projects in one repo share file paths
+      - name: Report coverage
+        id: report
+        uses: getsentry/coverage-action@d46dec1f0e6900bbcfac9eef730a6e4dd8f48013 # 0.6.0
+        with:
+          token: ${{ github.token }}
+          files: coverage/lcov.info
+          disable-search: "true"
+          coverage-format: lcov
+          flags: node${{ inputs.name-suffix && format('-{0}', inputs.name-suffix) || '' }}
+          comment-key: node${{ inputs.name-suffix && format('-{0}', inputs.name-suffix) || '' }}
+          status-key: node${{ inputs.name-suffix && format('-{0}', inputs.name-suffix) || '' }}
+          title: Node coverage
+          post-pr-comment: "true"
+          enable-tests: "false"
+          informational-project: "true"
+          informational-patch: "true"
+          disable-telemetry: "true"
+
+  build:
+    name: Build
+    if: ${{ inputs.build-script != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *setup
+
+      - uses: dotactions/node/build@main # @main is rewritten to the exact release tag by internal-release.yml
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          script: ${{ inputs.build-script }}
+
+  e2e:
+    name: E2E
+    if: ${{ inputs.e2e-script != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *setup
+
+      - id: playwright
+        uses: dotactions/node/playwright@main # @main is rewritten to the exact release tag by internal-release.yml
+        with:
+          working-directory: ${{ inputs.working-directory }}
+
+      - name: Run Playwright tests
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          SCRIPT: ${{ inputs.e2e-script }}
+          PW_TEST_CONNECT_WS_ENDPOINT: ${{ steps.playwright.outputs.ws-endpoint }}
+        run: pnpm run "$SCRIPT"
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report${{ inputs.name-suffix && format('-{0}', inputs.name-suffix) || '' }}
+          path: ${{ inputs.working-directory }}/playwright-report/
+          # why: the folder only exists when the project's Playwright config uses the html reporter
+          if-no-files-found: ignore
+          retention-days: 7
